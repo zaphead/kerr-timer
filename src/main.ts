@@ -1,0 +1,164 @@
+import './styles.css'
+import { registerSW } from 'virtual:pwa-register'
+import {
+  formatDurationMs,
+  formatDurationSec,
+  formatGap,
+  formatStatDuration,
+  formatStatFrequency,
+  formatTimeOfDay,
+} from './format'
+import { buildHistory, computeStats } from './stats'
+import {
+  getElapsedMs,
+  loadState,
+  startContraction,
+  stopContraction,
+  type AppState,
+} from './storage'
+
+registerSW({ immediate: true })
+
+let state: AppState = loadState()
+let tickTimer: number | null = null
+
+const app = document.querySelector<HTMLDivElement>('#app')!
+app.innerHTML = `
+  <div class="app">
+    <header class="header">
+      <h1>Contraction Timer</h1>
+    </header>
+
+    <section class="timer-section" aria-live="polite">
+      <div class="timer" id="timer-display">00:00</div>
+      <p class="timer-label" id="timer-label">Tap start when a contraction begins</p>
+    </section>
+
+    <button class="cta cta-start" id="cta-button" type="button">
+      Start Contraction
+    </button>
+
+    <section class="stats" aria-label="Summary">
+      <div class="stat-card">
+        <span class="stat-value" id="stat-duration">—</span>
+        <span class="stat-label">Avg duration</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="stat-frequency">—</span>
+        <span class="stat-label">Avg frequency</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="stat-hour">0</span>
+        <span class="stat-label">Last hour</span>
+      </div>
+    </section>
+
+    <section class="history">
+      <h2>Last 24 hours</h2>
+      <ul class="history-list" id="history-list"></ul>
+    </section>
+  </div>
+`
+
+const timerDisplay = document.querySelector<HTMLDivElement>('#timer-display')!
+const timerLabel = document.querySelector<HTMLParagraphElement>('#timer-label')!
+const ctaButton = document.querySelector<HTMLButtonElement>('#cta-button')!
+const statDuration = document.querySelector<HTMLSpanElement>('#stat-duration')!
+const statFrequency = document.querySelector<HTMLSpanElement>('#stat-frequency')!
+const statHour = document.querySelector<HTMLSpanElement>('#stat-hour')!
+const historyList = document.querySelector<HTMLUListElement>('#history-list')!
+
+function stopTick(): void {
+  if (tickTimer !== null) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+}
+
+function startTick(): void {
+  stopTick()
+  tickTimer = window.setInterval(() => renderTimer(), 1000)
+}
+
+function renderTimer(now = Date.now()): void {
+  if (state.activeStartedAt === null) {
+    timerDisplay.textContent = '00:00'
+    timerLabel.textContent = 'Tap start when a contraction begins'
+    return
+  }
+
+  const elapsed = getElapsedMs(state, now)
+  timerDisplay.textContent = formatDurationMs(elapsed)
+  timerLabel.textContent = `Started at ${formatTimeOfDay(state.activeStartedAt)}`
+}
+
+function renderStats(now = Date.now()): void {
+  const stats = computeStats(state.contractions, now)
+  statDuration.textContent = formatStatDuration(stats.avgDurationSec)
+  statFrequency.textContent = formatStatFrequency(stats.avgFrequencyMs)
+  statHour.textContent = String(stats.lastHourCount)
+}
+
+function renderHistory(): void {
+  const history = buildHistory(state.contractions)
+
+  if (history.length === 0) {
+    historyList.innerHTML =
+      '<li class="history-empty">No contractions recorded yet</li>'
+    return
+  }
+
+  historyList.innerHTML = history
+    .map((entry) => {
+      const gap =
+        entry.gapMs === null
+          ? ''
+          : `<span class="history-gap">${formatGap(entry.gapMs)} since previous</span>`
+
+      return `
+        <li class="history-item">
+          <span class="history-time">${formatTimeOfDay(entry.startedAt)}</span>
+          <span class="history-duration">${formatDurationSec(entry.durationSec)}</span>
+          ${gap}
+        </li>
+      `
+    })
+    .join('')
+}
+
+function renderCta(): void {
+  const isActive = state.activeStartedAt !== null
+  ctaButton.textContent = isActive ? 'Stop Contraction' : 'Start Contraction'
+  ctaButton.className = `cta ${isActive ? 'cta-stop' : 'cta-start'}`
+}
+
+function render(): void {
+  renderTimer()
+  renderCta()
+  renderStats()
+  renderHistory()
+
+  if (state.activeStartedAt !== null) {
+    startTick()
+  } else {
+    stopTick()
+  }
+}
+
+ctaButton.addEventListener('click', () => {
+  if (state.activeStartedAt !== null) {
+    state = stopContraction(state)
+  } else {
+    state = startContraction(state)
+  }
+  render()
+})
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    state = loadState()
+    render()
+  }
+})
+
+render()
