@@ -10,6 +10,7 @@ import {
 } from './format'
 import { buildHistory, computeStats } from './stats'
 import {
+  clearHistory,
   getElapsedMs,
   loadState,
   startContraction,
@@ -54,7 +55,12 @@ app.innerHTML = `
     </section>
 
     <section class="history">
-      <h2>Last 24 hours</h2>
+      <div class="history-header">
+        <h2>Last 24 hours</h2>
+        <button class="clear-button" id="clear-button" type="button" hidden>
+          Clear history
+        </button>
+      </div>
       <ul class="history-list" id="history-list"></ul>
     </section>
   </div>
@@ -67,6 +73,7 @@ const statDuration = document.querySelector<HTMLSpanElement>('#stat-duration')!
 const statFrequency = document.querySelector<HTMLSpanElement>('#stat-frequency')!
 const statHour = document.querySelector<HTMLSpanElement>('#stat-hour')!
 const historyList = document.querySelector<HTMLUListElement>('#history-list')!
+const clearButton = document.querySelector<HTMLButtonElement>('#clear-button')!
 
 function stopTick(): void {
   if (tickTimer !== null) {
@@ -101,6 +108,7 @@ function renderStats(now = Date.now()): void {
 
 function renderHistory(): void {
   const history = buildHistory(state.contractions)
+  clearButton.hidden = history.length === 0
 
   if (history.length === 0) {
     historyList.innerHTML =
@@ -151,6 +159,13 @@ ctaButton.addEventListener('click', () => {
   } else {
     state = startContraction(state)
   }
+  render()
+})
+
+clearButton.addEventListener('click', () => {
+  if (state.contractions.length === 0) return
+  if (!window.confirm('Clear all contraction history?')) return
+  state = clearHistory(state)
   render()
 })
 

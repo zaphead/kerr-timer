@@ -80,3 +80,9 @@ export function getElapsedMs(state: AppState, now = Date.now()): number {
   if (state.activeStartedAt === null) return 0
   return now - state.activeStartedAt
 }
+
+export function clearHistory(state: AppState): AppState {
+  const next = { ...state, contractions: [] }
+  saveState(next)
+  return next
+}
