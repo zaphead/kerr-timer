@@ -8,7 +8,7 @@ import {
   formatStatFrequency,
   formatTimeOfDay,
 } from './format'
-import { buildHistory, computeStats } from './stats'
+import { buildHistory, computeStats, getTimeSinceLastContractionMs } from './stats'
 import {
   clearHistory,
   getElapsedMs,
@@ -88,15 +88,20 @@ function startTick(): void {
 }
 
 function renderTimer(now = Date.now()): void {
-  if (state.activeStartedAt === null) {
-    timerDisplay.textContent = '00:00'
-    timerLabel.textContent = 'Tap start when a contraction begins'
+  if (state.activeStartedAt !== null) {
+    const elapsed = getElapsedMs(state, now)
+    timerDisplay.textContent = formatDurationMs(elapsed)
+    timerLabel.textContent = `Started at ${formatTimeOfDay(state.activeStartedAt)}`
     return
   }
 
-  const elapsed = getElapsedMs(state, now)
-  timerDisplay.textContent = formatDurationMs(elapsed)
-  timerLabel.textContent = `Started at ${formatTimeOfDay(state.activeStartedAt)}`
+  timerDisplay.textContent = '00:00'
+
+  const sinceLastMs = getTimeSinceLastContractionMs(state.contractions, now)
+  timerLabel.textContent =
+    sinceLastMs === null
+      ? 'Tap start when a contraction begins'
+      : `${formatGap(sinceLastMs)} since last contraction`
 }
 
 function renderStats(now = Date.now()): void {
@@ -146,7 +151,7 @@ function render(): void {
   renderStats()
   renderHistory()
 
-  if (state.activeStartedAt !== null) {
+  if (state.activeStartedAt !== null || state.contractions.length > 0) {
     startTick()
   } else {
     stopTick()

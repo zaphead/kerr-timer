@@ -32,6 +32,15 @@ export function computeStats(contractions: Contraction[], now = Date.now()): Con
   return { avgDurationSec, avgFrequencyMs, lastHourCount }
 }
 
+export function getTimeSinceLastContractionMs(
+  contractions: Contraction[],
+  now = Date.now(),
+): number | null {
+  if (contractions.length === 0) return null
+  const lastEndedAt = contractions.reduce((max, c) => Math.max(max, c.endedAt), 0)
+  return now - lastEndedAt
+}
+
 export type HistoryEntry = Contraction & {
   gapMs: number | null
 }

@@ -87,6 +87,12 @@ body {
 .timer-label {
   color: var(--muted);
   font-size: 0.95rem;
+  text-align: center;
+  min-height: 2.85rem;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cta {
