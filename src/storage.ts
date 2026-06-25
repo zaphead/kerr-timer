@@ -86,3 +86,12 @@ export function clearHistory(state: AppState): AppState {
   saveState(next)
   return next
 }
+
+export function deleteContraction(state: AppState, id: string): AppState {
+  const next = {
+    ...state,
+    contractions: state.contractions.filter((c) => c.id !== id),
+  }
+  saveState(next)
+  return next
+}

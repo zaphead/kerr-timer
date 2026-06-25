@@ -11,6 +11,7 @@ import {
 import { buildHistory, computeStats, getTimeSinceLastContractionMs } from './stats'
 import {
   clearHistory,
+  deleteContraction,
   getElapsedMs,
   loadState,
   startContraction,
@@ -19,6 +20,16 @@ import {
 } from './storage'
 
 registerSW({ immediate: true })
+
+const DELETE_ICON = `
+  <svg class="history-delete-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+    <path d="M10 11v6" />
+    <path d="M14 11v6" />
+  </svg>
+`.trim()
 
 let state: AppState = loadState()
 let tickTimer: number | null = null
@@ -130,8 +141,18 @@ function renderHistory(): void {
 
       return `
         <li class="history-item">
-          <span class="history-time">${formatTimeOfDay(entry.startedAt)}</span>
-          <span class="history-duration">${formatDurationSec(entry.durationSec)}</span>
+          <div class="history-row">
+            <span class="history-time">${formatTimeOfDay(entry.startedAt)}</span>
+            <button
+              class="history-delete"
+              type="button"
+              data-delete-id="${entry.id}"
+              aria-label="Delete entry at ${formatTimeOfDay(entry.startedAt)}"
+            >
+              <span class="history-duration">${formatDurationSec(entry.durationSec)}</span>
+              ${DELETE_ICON}
+            </button>
+          </div>
           ${gap}
         </li>
       `
@@ -171,6 +192,22 @@ clearButton.addEventListener('click', () => {
   if (state.contractions.length === 0) return
   if (!window.confirm('Clear all contraction history?')) return
   state = clearHistory(state)
+  render()
+})
+
+historyList.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-delete-id]')
+  if (!target) return
+  const id = target.dataset.deleteId
+  if (!id) return
+
+  const entry = state.contractions.find((contraction) => contraction.id === id)
+  if (!entry) return
+
+  const message = `Delete contraction from ${formatTimeOfDay(entry.startedAt)} (${formatDurationSec(entry.durationSec)})?`
+  if (!window.confirm(message)) return
+
+  state = deleteContraction(state, id)
   render()
 })
 
