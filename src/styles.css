@@ -112,21 +112,21 @@ body {
 }
 
 .cta-start {
-  background: var(--accent);
-  color: white;
-}
-
-.cta-start:hover {
-  background: var(--accent-hover);
-}
-
-.cta-stop {
   background: var(--stop);
   color: #052e16;
 }
 
-.cta-stop:hover {
+.cta-start:hover {
   background: var(--stop-hover);
+}
+
+.cta-stop {
+  background: var(--accent);
+  color: white;
+}
+
+.cta-stop:hover {
+  background: var(--accent-hover);
 }
 
 .stats {
